@@ -5,6 +5,7 @@
  */
 
 let saveTimeout = null;
+let hasPendingSave = false;
 let copyResetTimeout = null;
 let isBuildingDOM = false;
 let nextRowId = 3;
@@ -26,8 +27,15 @@ function triggerFullRefresh() {
   refreshCalculations();
 
   // Debounce URL persistence (status flips to "Synced" once this actually runs)
+  hasPendingSave = true;
   clearTimeout(saveTimeout);
   saveTimeout = setTimeout(persistStateToUrl, 300);
+}
+
+function flushPendingSave() {
+  if (!hasPendingSave) return;
+  clearTimeout(saveTimeout);
+  persistStateToUrl();
 }
 
 // --- 2. Data Helpers ---
@@ -45,7 +53,9 @@ function parseAmount(text) {
 function getNumericValue(idOrEl) {
   const el =
     typeof idOrEl === "string" ? document.getElementById(idOrEl) : idOrEl;
-  return el ? parseAmount(el.innerText) || 0 : 0;
+  if (!el) return 0;
+  const val = parseAmount(el.innerText);
+  return Number.isFinite(val) ? val : 0;
 }
 
 function getMultiplierValue(idOrEl = "globalMultiplier") {
@@ -57,10 +67,12 @@ function getMultiplierValue(idOrEl = "globalMultiplier") {
   // Allow "18%" as shorthand for a 1.18 multiplier (rounded to avoid IEEE-754 artifacts like 1.1400000000000001)
   if (raw.endsWith("%")) {
     const pct = parseAmount(raw.slice(0, -1));
-    return isNaN(pct) ? 1.0 : Number((1 + pct / 100).toPrecision(12));
+    if (!Number.isFinite(pct)) return 1.0;
+    const val = Number((1 + pct / 100).toPrecision(12));
+    return Number.isFinite(val) && val !== 0 ? val : 1.0;
   }
   const val = parseAmount(raw);
-  return isNaN(val) || val === 0 ? 1.0 : val;
+  return Number.isFinite(val) && val !== 0 ? val : 1.0;
 }
 
 function booleansToBitmask(boolArray) {
@@ -156,7 +168,8 @@ function calculateSubtotal() {
   document.querySelectorAll("#costTable .cost").forEach((cell) => {
     subtotal += getNumericValue(cell);
   });
-  document.getElementById("subtotalDisplay").innerText = subtotal.toFixed(2);
+  document.getElementById("subtotalDisplay").innerText =
+    formatCurrency(subtotal);
   return subtotal;
 }
 
@@ -168,7 +181,7 @@ function calculateGrandTotals(subtotal) {
   const total = addBefore
     ? (subtotal + adder) * multiplier
     : subtotal * multiplier + adder;
-  document.getElementById("totalDisplay").innerText = total.toFixed(2);
+  document.getElementById("totalDisplay").innerText = formatCurrency(total);
 
   return { adder, multiplier, addBefore };
 }
@@ -353,6 +366,10 @@ function copyLink() {
 }
 
 function persistStateToUrl() {
+  clearTimeout(saveTimeout);
+  saveTimeout = null;
+  hasPendingSave = false;
+
   const costTable = document.getElementById("costTable");
   const peopleHeaders = costTable.rows[0].querySelectorAll(".person-header");
 
@@ -379,14 +396,24 @@ function persistStateToUrl() {
   url.searchParams.delete("state");
   url.searchParams.set("s", toB64(JSON.stringify(state)));
 
-  history.replaceState({}, "", url.toString());
+  try {
+    history.replaceState({}, "", url.toString());
+  } catch (e) {}
   const shareInput = document.getElementById("shareUrlInput");
   if (shareInput) shareInput.value = url.toString();
   updateSyncStatus("Synced to URL", true);
 }
 
 function reconstructUIFromState(state) {
-  if (!state || typeof state !== "object") return;
+  if (!state || typeof state !== "object" || Array.isArray(state)) return;
+  const hasStateKeys =
+    "p" in state ||
+    "people" in state ||
+    "i" in state ||
+    "items" in state ||
+    "g" in state ||
+    "globals" in state;
+  if (!hasStateKeys) return;
 
   isBuildingDOM = true;
   const costTable = document.getElementById("costTable");
@@ -493,10 +520,10 @@ function bindInputEvents(root = document) {
     el.oninput = triggerFullRefresh;
     el.onblur = (e) => {
       // Cleanup: if the cell only contains whitespace or a browser <br>, make it truly empty
-      if (e.target.innerText.trim() === "") {
+      if (e.target.innerText.trim() === "" && e.target.innerHTML !== "") {
         e.target.innerHTML = "";
+        triggerFullRefresh();
       }
-      triggerFullRefresh();
     };
     el.onpaste = (e) => {
       // Strip rich formatting (bold, links, table HTML) and newlines on paste
@@ -617,6 +644,12 @@ window.addEventListener("load", () => {
   bindInputEvents();
   refreshCalculations();
   persistStateToUrl();
+});
+
+// Flush any pending debounced URL write before reload or tab switch
+window.addEventListener("pagehide", flushPendingSave);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") flushPendingSave();
 });
 
 // Alias for HTML button compatibility
