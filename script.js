@@ -259,7 +259,7 @@ function addNewRow() {
   row.id = "row_" + id;
 
   row.insertCell(0).innerHTML =
-    `<button onclick="deleteRow(${id})">❌</button>`;
+    `<button type="button" title="Delete item" aria-label="Delete item" onclick="deleteRow(${id})">❌</button>`;
 
   const n = row.insertCell(1);
   n.className = "itemName";
@@ -335,7 +335,7 @@ function copyLink() {
 
   // Select the text
   input.select();
-  input.setSelectionRange(0, 99999); // For mobile
+  input.setSelectionRange(0, input.value.length); // For mobile
 
   const showCopied = () => {
     const btn = document.getElementById("copyBtn");
@@ -456,7 +456,7 @@ function reconstructUIFromState(state) {
     const row = costTable.insertRow(-1);
     const id = nextRowId++;
     row.id = "row_" + id;
-    row.insertCell(0).innerHTML = `<button onclick="deleteRow(${id})">❌</button>`;
+    row.insertCell(0).innerHTML = `<button type="button" title="Delete item" aria-label="Delete item" onclick="deleteRow(${id})">❌</button>`;
 
     let name, cost, bitmask;
     if (Array.isArray(item)) {
@@ -639,6 +639,17 @@ window.addEventListener("load", () => {
         triggerFullRefresh();
       }
     });
+  }
+
+  // Auto-select the up-to-date URL when clicking or focusing the share input
+  const shareInput = document.getElementById("shareUrlInput");
+  if (shareInput) {
+    const selectShareUrl = () => {
+      flushPendingSave();
+      shareInput.select();
+    };
+    shareInput.addEventListener("focus", selectShareUrl);
+    shareInput.addEventListener("click", selectShareUrl);
   }
 
   bindInputEvents();
