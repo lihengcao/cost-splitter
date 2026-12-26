@@ -5,7 +5,7 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Cost Splitter</title>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=2" />
   </head>
 
   <body>
@@ -51,6 +51,7 @@
           readonly
           style="
             flex-grow: 1;
+            min-width: 0;
             padding: 8px;
             font-size: 13px;
             border: 1px solid #ced4da;
@@ -70,6 +71,8 @@
             border: none;
             border-radius: 4px;
             font-weight: bold;
+            white-space: nowrap;
+            flex-shrink: 0;
             transition: background 0.2s;
           "
         >
@@ -123,7 +126,16 @@
           <th contenteditable="true" class="person-header"></th>
         </tr>
         <tr id="row_1">
-          <td><button onclick="deleteRow(1)">❌</button></td>
+          <td>
+            <button
+              type="button"
+              title="Delete item"
+              aria-label="Delete item"
+              onclick="deleteRow(1)"
+            >
+              ❌
+            </button>
+          </td>
           <td contenteditable="true" class="itemName"></td>
           <td contenteditable="true" class="cost"></td>
           <td class="spacer"></td>
@@ -132,7 +144,16 @@
           <td><input type="checkbox" /></td>
         </tr>
         <tr id="row_2">
-          <td><button onclick="deleteRow(2)">❌</button></td>
+          <td>
+            <button
+              type="button"
+              title="Delete item"
+              aria-label="Delete item"
+              onclick="deleteRow(2)"
+            >
+              ❌
+            </button>
+          </td>
           <td contenteditable="true" class="itemName"></td>
           <td contenteditable="true" class="cost"></td>
           <td class="spacer"></td>
@@ -160,9 +181,11 @@
         <td contenteditable="true" id="globalMultiplier"></td>
       </tr>
     </table>
-    <div style="margin-top: 10px">
+    <div
+      style="margin-top: 10px; display: flex; align-items: center; gap: 8px"
+    >
       <input type="checkbox" id="add_before_mul" />
-      <label for="add_before_mul" style="font-size: 14px"
+      <label for="add_before_mul" style="font-size: 14px; cursor: pointer"
         >Apply tip to the tax/fees too? (Add to subtotal before
         multiplying)</label
       >
@@ -198,6 +221,6 @@
       </table>
     </div>
 
-    <script src="script.js?v=11"></script>
+    <script src="script.js?v=12"></script>
   </body>
 </html>
